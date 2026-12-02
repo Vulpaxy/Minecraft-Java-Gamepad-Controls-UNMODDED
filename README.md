@@ -125,3 +125,5 @@ On Linux the same kind of test is `tools/e2e_x11.py`. GitHub's Linux machine run
 MIT License, see [LICENSE](LICENSE).
 
 This is a fan-made tool. It is not an official Minecraft product and is not approved by or associated with Mojang or Microsoft. "Minecraft" is a trademark of Mojang Synergies AB. The app contains no game code, assets or fonts; its pixel art is drawn in code.
+
+Made by [Vulpaxy](https://github.com/Vulpaxy).
