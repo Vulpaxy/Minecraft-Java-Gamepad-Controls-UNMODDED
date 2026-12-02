@@ -127,4 +127,3 @@ MIT License, see [LICENSE](LICENSE).
 This is a fan-made tool. It is not an official Minecraft product and is not approved by or associated with Mojang or Microsoft. "Minecraft" is a trademark of Mojang Synergies AB. The app contains no game code, assets or fonts; its pixel art is drawn in code.
 
 Made by [Vulpaxy](https://github.com/Vulpaxy).
-Claude was ussed for converting from Windows to Linux since i tried to but couldnt figure out how
