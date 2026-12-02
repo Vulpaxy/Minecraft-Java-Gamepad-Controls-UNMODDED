@@ -7,8 +7,9 @@ import subprocess
 import sys
 import threading
 import tkinter as tk
-from tkinter import messagebox, simpledialog, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
+from . import launcher
 from . import profiles as P
 from . import startup
 from . import theme as T
@@ -154,6 +155,12 @@ class MapperWindow:
         ttk.Checkbutton(top, text="Translate controller → keyboard/mouse",
                         variable=self.var_enabled, style="Dark.TCheckbutton",
                         command=self._toggle_enabled).grid(row=0, column=1, sticky="e")
+        lf = ttk.Frame(top, style="Dark.TFrame")
+        lf.grid(row=1, column=1, rowspan=2, sticky="e", pady=(4, 0))
+        ttk.Button(lf, text="Open Minecraft Launcher",
+                   command=self._open_launcher).pack(side="left")
+        ttk.Button(lf, text="…", width=2,
+                   command=lambda: self._open_launcher(pick=True)).pack(side="left", padx=(2, 0))
         self.lbl_pads = ttk.Label(top, text="Controllers: …", style="Status.TLabel")
         self.lbl_pads.grid(row=1, column=0, columnspan=2, sticky="w")
         self.lbl_state = ttk.Label(top, text="", style="DarkHint.TLabel")
@@ -404,6 +411,40 @@ class MapperWindow:
             os.startfile(P.PROFILE_DIR)
         else:
             subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", P.PROFILE_DIR])
+
+    def _open_launcher(self, pick=False):
+        """Start the Minecraft launcher. "…" (or no launcher found) lets you
+        pick one yourself, e.g. Prism or CurseForge; the choice is remembered."""
+        path = self.app.get("launcher_path")
+        cmd = None
+        if not pick:
+            cmd = launcher.command_for_path(path) if path and os.path.exists(path) else None
+            cmd = cmd or launcher.find_official()
+        if not cmd:
+            if not pick and not messagebox.askyesno(
+                    APP_TITLE, "Couldn't find the Minecraft Launcher.\n\n"
+                    "Do you want to pick the launcher you use (official, Prism, "
+                    "CurseForge, ...) yourself?", parent=self.root):
+                return
+            if sys.platform == "win32":
+                types = [("Programs", "*.exe *.lnk *.bat"), ("All files", "*.*")]
+            else:
+                types = [("All files", "*")]
+            path = filedialog.askopenfilename(parent=self.root, title="Pick your Minecraft launcher",
+                                              filetypes=types)
+            if not path:
+                return
+            self.app["launcher_path"] = os.path.normpath(path)
+            P.save_app_settings(self.app)
+            cmd = launcher.command_for_path(self.app["launcher_path"])
+        try:
+            if sys.platform == "win32" and cmd[0].lower().endswith((".lnk", ".bat")):
+                os.startfile(cmd[0])
+            else:
+                launcher.start(cmd)
+            self._msg("Starting the Minecraft launcher…")
+        except OSError as e:
+            messagebox.showerror(APP_TITLE, f"Couldn't start the launcher:\n{e}", parent=self.root)
 
     def _changed(self, push=True):
         """Profile edited: push to engine now, save shortly."""
