@@ -6,7 +6,8 @@ import sys
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    from . import profiles, winapi
+    from . import osapi as winapi
+    from . import profiles
 
     os.makedirs(profiles.APP_DIR, exist_ok=True)
     # pythonw / the windowed exe have no console; keep a log instead.
@@ -19,12 +20,17 @@ def main(argv=None):
         inst.signal_show()   # bring the running copy's window up instead
         return 0
 
-    # Per-monitor DPI awareness: crisp UI, and mouse moves in real pixels.
-    try:
-        import ctypes
-        ctypes.windll.shcore.SetProcessDpiAwareness(2)
-    except Exception:
-        pass
+    if sys.platform == "win32":
+        # Per-monitor DPI awareness: crisp UI, and mouse moves in real pixels.
+        try:
+            import ctypes
+            ctypes.windll.shcore.SetProcessDpiAwareness(2)
+        except Exception:
+            pass
+    elif sys.platform == "darwin":
+        # Sending keys/mouse needs the Accessibility permission; this shows
+        # macOS's prompt the first time.
+        winapi.ask_for_permission()
 
     from .engine import Engine
     from .ui import MapperWindow

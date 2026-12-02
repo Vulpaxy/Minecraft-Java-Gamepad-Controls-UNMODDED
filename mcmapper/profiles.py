@@ -23,8 +23,20 @@ import json
 import os
 import re
 
-APP_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")),
-                       "MCControllerMapper")
+def _app_dir():
+    import sys
+    if os.environ.get("MCMAP_HOME"):          # tests
+        return os.environ["MCMAP_HOME"]
+    if sys.platform == "win32":
+        base = os.environ.get("APPDATA", os.path.expanduser("~"))
+    elif sys.platform == "darwin":
+        base = os.path.expanduser("~/Library/Application Support")
+    else:
+        base = os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config"))
+    return os.path.join(base, "MCControllerMapper")
+
+
+APP_DIR = _app_dir()
 PROFILE_DIR = os.path.join(APP_DIR, "profiles")
 SETTINGS_FILE = os.path.join(APP_DIR, "app_settings.json")
 
@@ -120,7 +132,7 @@ _ALIASES = {
 def parse_output(text):
     """'LShift + Mouse Left' -> [('key','LSHIFT'), ('mouse','LEFT')].
     Returns None if anything is unrecognised."""
-    from .winapi import VK
+    from .osapi import KEY_NAMES as VK
     text = (text or "").strip()
     if not text or text.upper() in ("NONE", "(CAMERA)", "(CURSOR)"):
         return []

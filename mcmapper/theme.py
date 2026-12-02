@@ -26,9 +26,12 @@ RED = "#ff5555"
 GRAY = "#aaaaaa"
 FIELD = "#000000"
 
-FONT = ("Consolas", 10)
-FONT_BOLD = ("Consolas", 10, "bold")
-FONT_BIG = ("Consolas", 12, "bold")
+import sys as _sys
+_MONO = {"win32": "Consolas", "darwin": "Menlo"}.get(_sys.platform, "DejaVu Sans Mono")
+_SIZE = 12 if _sys.platform == "darwin" else 10   # Tk on macOS draws fonts smaller
+FONT = (_MONO, _SIZE)
+FONT_BOLD = (_MONO, _SIZE, "bold")
+FONT_BIG = (_MONO, _SIZE + 2, "bold")
 
 
 def apply(root):
@@ -125,10 +128,20 @@ def pixel_text(text, scale=3, color=YELLOW, shadow="#3f3f15", base_px=10):
     """Render text small with no smoothing, then blow it up with hard edges
     so it looks like a blocky pixel font. Returns a PhotoImage."""
     from PIL import Image, ImageDraw, ImageFont
-    try:
-        font = ImageFont.truetype("consolab.ttf", base_px)
-    except OSError:
-        font = ImageFont.load_default()
+    font = None
+    for name in ("consolab.ttf", "Menlo.ttc", "DejaVuSansMono-Bold.ttf",
+                 "/System/Library/Fonts/Menlo.ttc",
+                 "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"):
+        try:
+            font = ImageFont.truetype(name, base_px)
+            break
+        except OSError:
+            continue
+    if font is None:
+        try:
+            font = ImageFont.load_default(size=base_px)
+        except TypeError:
+            font = ImageFont.load_default()
     probe = ImageDraw.Draw(Image.new("1", (1, 1)))
     l, t, r, b = probe.textbbox((0, 0), text, font=font)
     w, h = r - l + 2, b - t + 2

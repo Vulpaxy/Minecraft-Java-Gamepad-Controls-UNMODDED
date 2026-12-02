@@ -1,0 +1,97 @@
+name: Build
+
+# Builds the mapper for Windows, macOS and Linux and runs the tests on each.
+# The builds are uploaded as workflow artifacts; releases are made from them
+# by hand once they've been checked.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m pip install -r requirements.txt pyinstaller
+      - run: python tests/test_translator.py
+      - name: Build
+        shell: cmd
+        run: build.bat
+      - name: Smoke test (starts and keeps running)
+        shell: bash
+        run: |
+          export MCMAP_HOME="$RUNNER_TEMP/home"
+          "./dist/MC Controller Mapper.exe" --background &
+          sleep 12
+          tasklist | grep -i "MC Controller Mapper"
+          cat "$MCMAP_HOME/log.txt" || true
+          ! grep -q Traceback "$MCMAP_HOME/log.txt"
+          taskkill //IM "MC Controller Mapper.exe" //F || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/MC Controller Mapper.exe
+
+  macos:
+    runs-on: macos-latest   # Apple Silicon (arm64)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m pip install -r requirements.txt pyinstaller
+      - run: python tests/test_translator.py
+      - name: Backend imports
+        run: |
+          python -c "import Quartz; print('CGCursorIsVisible available:', hasattr(Quartz, 'CGCursorIsVisible'))"
+          python -c "from mcmapper import osapi, profiles; print(osapi.__name__, len(osapi.KEY_NAMES), 'keys'); print(profiles.parse_output('LShift + Mouse Left'))"
+      - name: Build
+        run: sh build.sh
+      - name: Smoke test (starts and keeps running)
+        run: |
+          export MCMAP_HOME="$RUNNER_TEMP/home"
+          ./dist/MC-Controller-Mapper.app/Contents/MacOS/MC-Controller-Mapper --background --log &
+          PID=$!
+          sleep 15
+          kill -0 $PID
+          cat "$MCMAP_HOME/log.txt" || true
+          ! grep -q Traceback "$MCMAP_HOME/log.txt"
+          kill $PID || true
+      - name: Package
+        run: |
+          cd dist
+          ditto -c -k --keepParent MC-Controller-Mapper.app MC-Controller-Mapper-macOS.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist/MC-Controller-Mapper-macOS.zip
+
+  linux:
+    runs-on: ubuntu-22.04   # older glibc = runs on more distros
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: sudo apt-get update && sudo apt-get install -y xvfb openbox fonts-dejavu-core
+      - run: python -m pip install -r requirements.txt pyinstaller
+      - run: python tests/test_translator.py
+      - name: Desktop test from source (Xvfb + openbox)
+        run: xvfb-run -a -s "-screen 0 1280x800x24" sh -c 'openbox & sleep 2; python tools/e2e_x11.py'
+      - name: Build
+        run: sh build.sh
+      - name: Desktop test of the built binary
+        run: |
+          xvfb-run -a -s "-screen 0 1280x800x24" sh -c \
+            'openbox & sleep 2; MCMAP_E2E_EXE=dist/MC-Controller-Mapper python tools/e2e_x11.py'
+      - name: Package
+        run: |
+          mkdir -p pkg/MC-Controller-Mapper
+          cp dist/MC-Controller-Mapper README.md LICENSE pkg/MC-Controller-Mapper/
+          tar -C pkg -czf dist/MC-Controller-Mapper-Linux-x86_64.tar.gz MC-Controller-Mapper
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/MC-Controller-Mapper-Linux-x86_64.tar.gz

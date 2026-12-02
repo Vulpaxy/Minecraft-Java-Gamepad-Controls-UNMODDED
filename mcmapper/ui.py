@@ -97,10 +97,18 @@ class MapperWindow:
         self.root.protocol("WM_DELETE_WINDOW", self.hide)
         try:
             ico = os.path.join(_resource_dir(), "icon.ico")
-            if os.path.exists(ico):
+            if sys.platform == "win32" and os.path.exists(ico):
                 self.root.iconbitmap(ico)
+            else:
+                from PIL import ImageTk
+                self._icon_img = ImageTk.PhotoImage(make_icon_image(64))
+                self.root.iconphoto(True, self._icon_img)
         except Exception:
             pass
+        if sys.platform == "darwin":
+            # Clicking the Dock icon brings the hidden window back.
+            self.root.createcommand("::tk::mac::ReopenApplication", self.show)
+            self.root.createcommand("::tk::mac::Quit", self.quit)
         self._style()
         self._build()
         self._refresh_all_rows()
@@ -304,11 +312,11 @@ class MapperWindow:
         ttk.Checkbutton(f, text="Open this window when Minecraft starts", variable=self.var_open,
                         command=self._app_changed).pack(anchor="w", pady=2)
         self.var_startup = tk.BooleanVar(value=startup.is_enabled())
-        ttk.Checkbutton(f, text="Start with Windows (runs hidden in the tray until Minecraft starts)",
+        ttk.Checkbutton(f, text="Start when you log in (runs hidden until Minecraft starts)",
                         variable=self.var_startup, command=self._startup_changed).pack(anchor="w", pady=2)
         ttk.Label(f, style="Hint.TLabel", wraplength=760, justify="left", text=(
             "\nHow it works\n"
-            "• The mapper sits in the system tray (bottom-right, maybe under the ^ arrow).\n"
+            "• The mapper keeps running in the background: tray icon on Windows/Linux, Dock icon on Mac.\n"
             "• It notices Minecraft Java Edition (any launcher) by its window, and pops this window up.\n"
             "• Controller input is turned into keys/mouse ONLY while the Minecraft window is focused. "
             "Click into Minecraft (or Alt+Tab to it) to play.\n"
@@ -392,7 +400,10 @@ class MapperWindow:
 
     def _open_folder(self):
         os.makedirs(P.PROFILE_DIR, exist_ok=True)
-        os.startfile(P.PROFILE_DIR)
+        if sys.platform == "win32":
+            os.startfile(P.PROFILE_DIR)
+        else:
+            subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", P.PROFILE_DIR])
 
     def _changed(self, push=True):
         """Profile edited: push to engine now, save shortly."""
@@ -649,6 +660,9 @@ class MapperWindow:
             self.app["hide_tip_shown"] = True
             P.save_app_settings(self.app)
             self.tray.notify("Still running in the background. Use the tray icon to open it again or quit.")
+            if sys.platform == "darwin":
+                messagebox.showinfo(APP_TITLE, "The mapper keeps running in the background.\n"
+                                    "Click its Dock icon to open it again; quit with Cmd+Q.")
 
     def quit(self):
         if self.save_after:
@@ -694,6 +708,8 @@ class Tray:
         self.icon = None
 
     def start(self):
+        if sys.platform == "darwin":
+            return   # macOS: pystray must own the main thread; the Dock icon is used instead
         try:
             import pystray
         except ImportError:

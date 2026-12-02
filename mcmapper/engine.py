@@ -18,7 +18,7 @@ os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 # you're playing Minecraft). Without this SDL ignores background input.
 os.environ["SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS"] = "1"
 
-from . import winapi
+from . import osapi as winapi   # this OS's input/window backend
 from .profiles import (ACTION_IDS, ACTION_INFO, MOVEMENT_ACTIONS,
                        STICK_ACTIONS, parse_output)
 
