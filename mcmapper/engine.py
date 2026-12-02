@@ -123,6 +123,11 @@ class FakeDevice:
     def __init__(self, path):
         self.path = path
         self.name = "Test pad (file)"
+        try:                       # optional {"name": "..."} for demos/screenshots
+            with open(path, encoding="utf-8") as f:
+                self.name = json.load(f).get("name") or self.name
+        except Exception:
+            pass
         self._mtime = None
         self._codes = {}
 
