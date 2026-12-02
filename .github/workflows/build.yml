@@ -37,6 +37,8 @@ jobs:
           path: dist/MC Controller Mapper.exe
 
   macos:
+    # On hold: only runs when started by hand (Actions tab -> Build -> Run workflow).
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest   # Apple Silicon (arm64)
     steps:
       - uses: actions/checkout@v4

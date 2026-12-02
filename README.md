@@ -4,15 +4,23 @@ Play **Minecraft Java Edition** with any game controller (Xbox, PlayStation, Swi
 
 ![The mapper window](docs/screenshot.png)
 
-The app (called **MC Controller Mapper**) sits in the system tray. When Minecraft starts, it opens its window so you can check or change your controls. While the Minecraft window is focused, it turns controller input into keyboard and mouse input. When you click away from Minecraft or close it, the app stops sending input and releases every key.
+Works on **Windows and Linux** (Mac version coming soon). The app (called **MC Controller Mapper**) runs in the background (tray icon on Windows/Linux, Dock icon on Mac). When Minecraft starts, it opens its window so you can check or change your controls. While the Minecraft window is focused, it turns controller input into keyboard and mouse input. When you click away from Minecraft or close it, the app stops sending input and releases every key.
 
 ## Download
 
-Get **MC Controller Mapper.exe** from the [Releases page](../../releases/latest) and double-click it. Nothing needs to be installed. Windows 10/11 only. Windows SmartScreen may warn about an unknown app because the .exe isn't code-signed; choose *More info → Run anyway*, or build it yourself (see below).
+Get it from the [Releases page](../../releases/latest). Nothing needs to be installed.
+
+| System | File | How to start it |
+|---|---|---|
+| **Windows** 10/11 | `MC.Controller.Mapper.exe` | Double-click it. SmartScreen may warn about an unknown app (the .exe isn't code-signed): *More info → Run anyway*. |
+| **macOS** (Apple Silicon) | *coming soon* | The Mac version is written but not released yet. Until then you can run it from source (below). |
+| **Linux** x86-64 | `MC-Controller-Mapper-Linux-x86_64.tar.gz` | Extract it and run `./MC-Controller-Mapper`. Works on X11 desktops, and on Wayland for Minecraft running through XWayland (the default for Minecraft Java). |
+
+Macs and other setups can run it from source (below).
 
 ## Run it
 
-**Easiest:** download the .exe (see above), or build it yourself with `build.bat`.
+**Easiest:** download it (see above), or build it yourself (see *Build it* below).
 
 **From source** (needs Python 3.10+):
 
@@ -24,7 +32,7 @@ Then double-click `MC Controller Mapper.pyw`, or run:
 python "MC Controller Mapper.pyw"
 ```
 
-The window opens and a grass-block icon appears in the tray (bottom-right, maybe hidden under the ^ arrow). Closing the window only hides it. To quit, right-click the tray icon and choose **Quit**, or click **Quit mapper** in the window. If you start it again while it's already running, the existing window comes back instead of a second copy starting.
+The window opens and a grass-block icon appears in the tray (on Windows bottom-right, maybe hidden under the ^ arrow; on Mac it's in the Dock). Closing the window only hides it. To quit, right-click the tray icon and choose **Quit** (Mac: Cmd+Q), or click **Quit mapper** in the window. If you start it again while it's already running, the existing window comes back instead of a second copy starting.
 
 `--background` starts it hidden (this is what "Start with Windows" uses).
 
@@ -62,24 +70,31 @@ The mapper switches to the menu controls by itself. Minecraft hides and locks th
 
 ## Profiles
 
-Every change is saved straight away to the selected profile. **Save as new…** copies the current profile under a new name. Switch profiles with the drop-down. There are also **Rename**, **Delete** and **Reset to defaults** buttons. Profiles are plain JSON files in `%APPDATA%\MCControllerMapper\profiles`, which **Open folder** opens, so you can back them up or share them.
+Every change is saved straight away to the selected profile. **Save as new…** copies the current profile under a new name. Switch profiles with the drop-down. There are also **Rename**, **Delete** and **Reset to defaults** buttons. Profiles are plain JSON files in the `profiles` folder of the settings folder (Windows `%APPDATA%\MCControllerMapper`, Mac `~/Library/Application Support/MCControllerMapper`, Linux `~/.config/MCControllerMapper`), which **Open folder** opens, so you can back them up or share them.
 
-## Start with Windows
+## Start when you log in
 
-On the **App** tab, tick **Start with Windows**. This adds a per-user entry to `HKCU\...\CurrentVersion\Run`, so no admin rights are needed. Untick it to remove the entry.
+On the **App** tab, tick **Start when you log in**. No admin rights needed: on Windows it adds a per-user `HKCU\...\CurrentVersion\Run` entry, on Mac a LaunchAgent in `~/Library/LaunchAgents`, on Linux an entry in `~/.config/autostart`. Untick it to remove it.
 
 ## Why Python + pygame (SDL2)?
 
 - **SDL2 handles every kind of controller.** Xbox pads go through XInput. PlayStation and Switch pads use SDL's HIDAPI drivers. Generic DirectInput pads are covered by SDL's controller database. All of them show up with the same Xbox-style layout, so one set of defaults works for all of them. Pads SDL doesn't recognise still work in *raw* mode (Button 1, Axis 2 +, Hat 0 Up, ...), and **Bind** captures those too.
 - **Win32 `SendInput` with scan codes** sends keys the way GLFW (Minecraft's input library) reads them, and relative mouse motion works with Minecraft's *Raw Input* option.
-- **tkinter** comes with Python, **pystray** provides the tray icon, and **PyInstaller** turns everything into one `.exe`.
+- **Sending input:** Windows `SendInput` with scan codes; macOS Quartz events (with the Accessibility permission); Linux the X11 XTEST extension.
+- **tkinter** comes with Python, **pystray** provides the tray icon, and **PyInstaller** turns everything into one app per system.
 
-## Build the .exe
+## Build it
+
+Every push is built on GitHub's Windows, macOS and Linux machines (see `.github/workflows/build.yml`), which also run the tests. To build yourself, PyInstaller has to run on the system you're building for.
+
+**Windows:**
 
 ```powershell
 .\build.bat
 ```
 This installs the requirements and PyInstaller, then writes `dist\MC Controller Mapper.exe`. PyInstaller's working files go to `%TEMP%\mcmap_build` so OneDrive syncing can't lock them.
+
+**macOS / Linux:** `sh build.sh` writes `dist/MC-Controller-Mapper.app` (Mac) or `dist/MC-Controller-Mapper` (Linux).
 
 ## Tests
 
@@ -95,11 +110,15 @@ End-to-end test on the real desktop. It opens a stand-in "Minecraft" window, `to
 - To test the built exe, first set `$env:MCMAP_E2E_EXE = "$PWD\dist\MC Controller Mapper.exe"`.
 - To use the Python stand-in window instead of the Java one, set `$env:MCMAP_E2E_FAKE = "python"`.
 
+On Linux the same kind of test is `tools/e2e_x11.py`. GitHub's Linux machine runs it on every push under a virtual screen (`xvfb-run`) with the openbox window manager, against both the source and the built binary.
+
 ## Troubleshooting
 
 - **Nothing happens in game:** check that the status line in the window says "Translating" while Minecraft is focused. Click inside the Minecraft window once after Alt+Tab.
 - **Controller not listed:** plug it in or turn it on. Hot-plugging works. With Steam open, Steam Input may take over PlayStation and Switch pads. That's fine, they then show up as Xbox pads.
-- **Log:** `%APPDATA%\MCControllerMapper\log.txt` records what the mapper sees: focus, menu or game mode, and inputs.
+- **Mac (running from source): nothing happens in game:** check *System Settings → Privacy & Security → Accessibility* has the mapper switched on, then restart it.
+- **Linux on Wayland:** if Minecraft runs as a native Wayland window (rare), input can't be sent to it; run it through XWayland (the default).
+- **Log:** `log.txt` in the settings folder records what the mapper sees: focus, menu or game mode, and inputs.
 
 ## License and disclaimer
 
